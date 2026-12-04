@@ -96,19 +96,22 @@ export function createBackend({local=process.env.LOCALAPPDATA, userProfile=proce
     return operation;
   }
   return {
-    async accountInfo(){
+    async accountInfo({fresh=false}={}){
+      if(mac){
+        try{return mac.accountInfo();}
+        catch{return {current:[],activeState:"unknown",loginStates:{},tokenExpiries:{}};}
+      }
       let key;
       try{const stat=fs.statSync(path.join(home,"auth.json"));key=stat.mtimeMs+":"+stat.size+":"+profiles().map(name=>name+":"+profileDigest(name)).join(",");}catch{key="unavailable";}
-      if(!infoTask||infoKey!==key){
+      if(fresh||!infoTask||infoKey!==key){
         infoKey=key;
         const task=(async()=>{
-          if(mac)return mac.accountInfo();
           const powershell=path.join(process.env.SystemRoot,"System32","WindowsPowerShell","v1.0","powershell.exe");
           const script=fileURLToPath(new URL("./scripts/Switch-Codex.ps1",import.meta.url));
           const {stdout}=await promisify(execFile)(powershell,["-NoProfile","-ExecutionPolicy","RemoteSigned","-File",script,
             "-Action","Info","-Vault",vault,"-CodexHome",home],{timeout:5000,windowsHide:true,maxBuffer:128*1024});
           return JSON.parse(stdout);
-        })().catch(()=>({current:[],activeState:"unknown",loginStates:{}}));
+        })().catch(()=>({current:[],activeState:"unknown",loginStates:{},tokenExpiries:{}}));
         infoTask=task;
         setTimeout(()=>{if(infoTask===task)infoTask=null;},60000).unref();
       }

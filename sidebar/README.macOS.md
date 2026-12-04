@@ -1,4 +1,4 @@
-# Profile Dock for macOS · 0.10.3
+# Profile Dock for macOS · 0.10.4
 
 [English](#english) · [简体中文](#简体中文)
 
@@ -45,8 +45,12 @@ Run `macos/Uninstall-Profile-Dock.command` and reopen Codex to uninstall. Saved 
 
 See SECURITY.md for the device authentication requirement and security update details.
 
-## 0.10.3 local panel state / 本机侧栏状态
+## 0.10.4 local panel state / 本机侧栏状态
 
 Quota percentages, reset times, query timestamps and alias ordering are cached locally. They contain no sign-in tokens. On macOS, a private identity digest and token expiry hint allow the panel to identify the active account without opening Keychain at startup. Manual quota queries share one authenticated Keychain session per batch (maximum two minutes).
 
 额度百分比、重置时间、查询时间及别名排序缓存在本机，不含登录令牌。macOS 另存私有身份摘要和令牌到期提示，以便启动时无需打开钥匙串即可核对当前账号。一批手动额度查询共用一次钥匙串授权会话，最多持续两分钟。
+
+Opening the sidebar checks the cached access-token expiry. If an older saved account shows an unknown expiry, refresh its quota once and authorize Keychain access.
+
+打开侧栏会检查已记录的访问令牌到期时间。旧账号若显示到期时间未知，请刷新一次额度并授权读取钥匙串。

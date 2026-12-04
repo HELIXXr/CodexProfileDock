@@ -46,7 +46,13 @@ export function parseMacAuth(bytes) {
     if (typeof iss !== "string" || !iss || typeof sub !== "string" || !sub) throw Error();
     const accountId = typeof account_id === "string" ? account_id : "";
     let expiresAt=null;
-    try{const claims=JSON.parse(Buffer.from(access_token.split(".")[1],"base64url"));if(Number.isFinite(claims.exp))expiresAt=claims.exp*1000;}catch{}
+    try {
+      const parts = access_token.split(".");
+      if (parts.length === 3) {
+        const {exp} = JSON.parse(Buffer.from(parts[1], "base64url"));
+        if (Number.isSafeInteger(exp) && exp > 0 && exp <= 253402300799) expiresAt = exp * 1000;
+      }
+    } catch {}
     return { identity: JSON.stringify([iss, sub, accountId]), accessToken: access_token, chatgptAccountId: accountId,expiresAt };
   } catch {
     throw Error("mac_file_auth_required");
@@ -137,7 +143,7 @@ export function createMacVault(directory, keychain) {
       }));
     },
     info(active){
-      const current=[],loginStates={};
+      const current=[],loginStates=Object.create(null),tokenExpiries=Object.create(null);
       let identity,activeExpiry,unknown=false;
       try{const parsed=parseMacAuth(active);identity=createHash("sha256").update(parsed.identity).digest("hex");activeExpiry=parsed.expiresAt;}catch{}
       for(const name of names()){
@@ -145,10 +151,11 @@ export function createMacVault(directory, keychain) {
           const metadata=JSON.parse(readFile(path.join(directory,itemId(name)+".info"),2048));
           if(identity&&metadata.identity===identity)current.push(name);
           const expiry=identity&&metadata.identity===identity?activeExpiry:metadata.expiresAt;
-          loginStates[name]=Number.isFinite(expiry)&&expiry<=Date.now()?"expired":"unchecked";
+          if(Number.isSafeInteger(expiry)&&expiry>0&&expiry<=253402300799000)tokenExpiries[name]=expiry;
+          loginStates[name]=tokenExpiries[name]<=Date.now()?"expired":"unchecked";
         }catch{unknown=true;loginStates[name]="unchecked";}
       }
-      return {current,activeState:identity?(current.length?"saved":unknown?"unknown":"unsaved"):"unknown",loginStates};
+      return {current,activeState:identity?(current.length?"saved":unknown?"unknown":"unsaved"):"unknown",loginStates,tokenExpiries};
     },
     async remove(name){
       await this.read(name);
@@ -228,7 +235,7 @@ export async function readMacAuthMode(command, codexHome) {
   const send = (method, id, params = {}) => child.stdin.write(JSON.stringify({ method, id, params }) + "\n");
   let mode, requirement, readConfig = false, readRequirements = false;
   try {
-    send("initialize", 1, { clientInfo: { name: "profile_dock", version: "0.10.3" } });
+    send("initialize", 1, { clientInfo: { name: "profile_dock", version: "0.10.4" } });
     for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
       const message = JSON.parse(line);
       if (![1, 2, 3].includes(message.id)) continue;

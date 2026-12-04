@@ -18,6 +18,7 @@ try{
  const active=fs.readFileSync(path.join(home,"auth.json"));
  const b=createBackend({local:dir,userProfile:dir,codexHome:home,stateDir:state,launch:()=>assert.fail("Deleting must not launch a restart worker")});
  const info=await b.accountInfo();
+ assert.deepEqual(info.tokenExpiries,{Personal:4102444800000,Work:1000});
  assert.deepEqual(info.current,["Personal"]);assert.equal(info.activeState,"saved");
  assert.equal(info.loginStates.Work,"expired");assert.equal(JSON.stringify(info).includes("fixture"),false);
  b.moveProfile({name:"Work",direction:-1});assert.deepEqual(b.list().profiles,["Work","Personal"]);

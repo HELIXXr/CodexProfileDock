@@ -61,6 +61,15 @@ try {
   assert.deepEqual(await vault.read("Archive"), updated);
   assert.deepEqual(vault.info(active()).current,["Work"]);
   assert.equal(vault.info(first).activeState,"saved");
+  function withExpiry(bytes, exp) {
+    const json = JSON.parse(bytes);
+    json.tokens.access_token = "fixture." + Buffer.from(JSON.stringify({exp})).toString("base64url") + ".fixture";
+    return Buffer.from(JSON.stringify(json));
+  }
+  await vault.write("Work", withExpiry(second, 1700000000));
+  assert.equal(vault.info(first).tokenExpiries.Work, 1700000000000);
+  assert.equal(vault.info(withExpiry(second, 4102444800)).tokenExpiries.Work, 4102444800000);
+  assert.equal(vault.info(active()).tokenExpiries.Work, undefined);
   const metadata=fs.readdirSync(path.join(root,"profiles")).filter(name=>name.endsWith(".info")).map(name=>fs.readFileSync(path.join(root,"profiles",name),"utf8")).join("");
   assert.equal(metadata.includes("fixture"),false);
   const count=secrets.size;

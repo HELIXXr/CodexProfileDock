@@ -50,7 +50,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .current-badge{color:var(--good);background:var(--subtle);border:1px solid var(--line);padding:1px 7px;border-radius:20px;font-size:.72rem;font-weight:600}
 .row[data-current=true]{border-color:var(--tint-line);box-shadow:inset 3px 0 var(--accent)}
 .account-note{margin:0 0 10px}
-.account-warning{grid-column:1/-1;color:var(--medium);font-size:.8rem}
+.token-expiry{grid-column:1/-1;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
+.token-expiry[data-level=soon]{color:var(--medium)}
+.token-expiry[data-level=urgent],.token-expiry[data-level=expired]{color:var(--low)}
+#expiry-banner{--banner-color:var(--medium);padding:11px 14px;border:1px solid color-mix(in srgb,var(--banner-color) 42%,var(--line));border-radius:11px;background:color-mix(in srgb,var(--banner-color) 9%,var(--surface));color:var(--banner-color);font-size:.875rem;white-space:pre-line;overflow-wrap:anywhere}
+#expiry-banner[data-level=critical]{--banner-color:var(--low)}
 .more{position:relative}
 .more summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--control-line);border-radius:8px;font-size:20px;line-height:1;background:var(--surface)}
 .more summary::-webkit-details-marker{display:none}
@@ -100,6 +104,7 @@ label{display:block;margin-top:10px;font-size:.875rem;font-weight:600}
  <p id="status" class="status" role="status" aria-live="polite"></p>
  <p id="startup" class="status" role="status" hidden></p>
 </header>
+<p id="expiry-banner" role="status" aria-live="polite" hidden></p>
 <section aria-labelledby="profiles-title">
  <div class="top">
   <h2 id="profiles-title" data-i18n="saved_accounts"></h2>
@@ -132,7 +137,13 @@ const messages={
  active_saved:["Current sign-in matches a saved account.","当前登录已保存。"],
  active_unsaved:["Your current sign-in is not saved yet.","当前登录尚未保存。"],
  active_unknown:["Could not identify the current sign-in.","暂时无法核对当前登录。"],
- snapshot_expired:["Access token expired; sign in and save again if queries fail.","访问令牌已过期；如查询失败，请重新登录并保存。"],
+ token_expiry:["Access token expires {time}","访问令牌到期 · {time}"],
+ token_expired:["Access token expired {time}","访问令牌已过期 · {time}"],
+ token_unknown:["Access token expiry unknown","访问令牌到期时间未知"],
+ expiry_banner_expired:["Access token expired: {names}","访问令牌已过期：{names}"],
+ expiry_banner_urgent:["Access token expires within 24 hours: {names}","访问令牌 24 小时内到期：{names}"],
+ expiry_banner_soon:["Access token expires within 48 hours: {names}","访问令牌 48 小时内到期：{names}"],
+ expiry_banner_advice:["If access fails, sign in again and save the account.","如无法使用，请重新登录并保存账号。"],
  snapshot_unreadable:["Saved sign-in cannot be read.","无法读取登录快照。"],
  more_actions:["More actions for {name}","{name} 的更多操作"],
  delete:["Delete","删除"],
@@ -389,9 +400,9 @@ function quotaBadge(snapshot){
  badge.setAttribute("aria-label",badge.title);
  return badge;
 }
-function refresh(){
+function refresh(fresh=false){
  if(proposal||renaming||document.querySelector(".more[open]"))return;
- refreshing??=loadProfiles().finally(()=>{refreshing=null;});
+ refreshing??=loadProfiles(fresh===true).finally(()=>{refreshing=null;});
  return refreshing;
 }
 
@@ -437,7 +448,35 @@ function showStartup(startup){
  output.hidden=!output.textContent;
 }
 
+function expiryLevel(expiry, now) {
+ if (!Number.isSafeInteger(expiry) || expiry <= 0 || expiry > 253402300799000) return "unknown";
+ const remaining = expiry - now;
+ if (remaining <= 0) return "expired";
+ if (remaining <= 24 * 60 * 60 * 1000) return "urgent";
+ if (remaining <= 48 * 60 * 60 * 1000) return "soon";
+ return "later";
+}
+
+function renderExpiryBanner(data, now) {
+ const groups = {expired: [], urgent: [], soon: []};
+ for (const name of data.profiles ?? []) {
+  const level = expiryLevel(data.tokenExpiries?.[name], now);
+  if (Object.hasOwn(groups, level)) groups[level].push(name);
+ }
+ const lines = Object.entries(groups)
+  .filter(([, names]) => names.length)
+  .map(([level, names]) => t("expiry_banner_" + level, {names: names.join(", ")}));
+ const banner = $("expiry-banner");
+ banner.hidden = lines.length === 0;
+ banner.dataset.level = groups.expired.length || groups.urgent.length ? "critical" : "soon";
+ if (groups.expired.length) lines.push(t("expiry_banner_advice"));
+ const message = lines.join("\n");
+ if (banner.textContent !== message) banner.textContent = message;
+}
+
 function renderProfiles(data){
+  const now = Date.now();
+  renderExpiryBanner(data, now);
   $("profiles").replaceChildren();
   $("active-note").textContent=t(data.activeState==="saved"?"active_saved":data.activeState==="unsaved"?"active_unsaved":"active_unknown");
   const names=data.profiles??[];
@@ -472,10 +511,17 @@ function renderProfiles(data){
    const error=usageErrors.get(name)??(Object.hasOwn(data.usageErrors??{},name)?data.usageErrors[name]:null);
    renderUsage(summary,snapshot,error);
    row.append(identity,actions,summary);
-   const loginState=data.loginStates?.[name];
-   if(loginState==="expired"||loginState==="unreadable"){
-    const warning=document.createElement("p");warning.className="account-warning";warning.textContent=t(loginState==="expired"?"snapshot_expired":"snapshot_unreadable");row.append(warning);
+   const expiry = data.tokenExpiries?.[name];
+   const level = expiryLevel(expiry, now);
+   const tokenInfo = document.createElement("p");
+   tokenInfo.className = "token-expiry";
+   tokenInfo.dataset.level = level;
+   if (level === "unknown") {
+    tokenInfo.textContent = t(data.loginStates?.[name] === "unreadable" ? "snapshot_unreadable" : "token_unknown");
+   } else {
+    tokenInfo.textContent = t(level === "expired" ? "token_expired" : "token_expiry", {time: dateFormat.format(expiry)});
    }
+   row.append(tokenInfo);
    $("profiles").append(row);
   }
   if(!names.length){
@@ -489,9 +535,9 @@ async function moveProfile(name,direction){
  try{await tool("move_profile",{name,direction});await refresh();}
  catch(error){busy=false;controls();showError(error);}
 }
-async function loadProfiles(){
+async function loadProfiles(fresh){
  try{
-  const data=await tool("list_profiles");busy=!!data.busy;
+  const data=await tool("list_profiles",{fresh});busy=!!data.busy;
   lastProfiles=data;
   showStartup(data.startup);
   renderProfiles(data);
@@ -577,10 +623,10 @@ $("yes").onclick=async()=>{
 applyLocale(document.documentElement.lang);
 (async()=>{
  try{
-  const initialized=await request("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"Profile Dock",version:"0.10.3"},appCapabilities:{}});
+  const initialized=await request("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"Profile Dock",version:"0.10.4"},appCapabilities:{}});
   applyLocale(initialized?.hostContext?.locale||document.documentElement.lang);
   parent.postMessage({jsonrpc:"2.0",method:"ui/notifications/initialized",params:{}},"*");
-  connected=true;await refresh();poll=setInterval(()=>{if(!usageLoading)void refresh();},3500);
+  connected=true;await refresh(true);poll=setInterval(()=>{if(!usageLoading)void refresh();},3500);
  }catch(e){showError(e);}
 })();
 window.addEventListener("pagehide",()=>clearInterval(poll));

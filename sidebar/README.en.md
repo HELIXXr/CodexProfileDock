@@ -1,4 +1,4 @@
-# Codex Profile Dock 0.10.3 for Windows
+# Codex Profile Dock 0.10.4 for Windows
 
 [中文安装和使用说明](README.md)
 
@@ -26,7 +26,7 @@ Tested with the **x64 Microsoft Store installation**. Installs from the official
 
 Aliases can contain 1–32 ASCII letters, digits, hyphens, or underscores. Start with a letter or digit.
 
-## Account management in 0.10.3
+## Account management in 0.10.4
 
 - The active account is labeled and its Switch button is disabled. After reopening, the panel checks the target sign-in and reports a mismatch.
 - Deletion requires confirmation and removes the saved record, its migration copy, and quota cache. The active Codex sign-in and independent private backups stay intact.
@@ -50,3 +50,5 @@ Double-click `Uninstall-Profile-Dock.cmd`, then fully quit and reopen Codex. Thi
 Saved sign-ins are encrypted by Windows DPAPI under `%LOCALAPPDATA%\CodexProfileDock` or the existing `LocalCodexSwitch` folder. Quota requests go to OpenAI through Codex App Server. The panel receives quota data only. Keep `auth.json`, `.dpapi` files, and account backups private.
 
 [macOS guide](README.macOS.md) · [Security update / 安全更新](SECURITY.md)
+
+Opening the sidebar checks each account’s access-token expiry. The banner lists tokens expiring within 48 or 24 hours and tokens that have already expired.

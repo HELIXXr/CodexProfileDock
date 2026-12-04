@@ -1,4 +1,4 @@
-# Codex Profile Dock 0.10.3 · Windows 侧栏版
+# Codex Profile Dock 0.10.4 · Windows 侧栏版
 
 [English installation and usage guide](README.en.md)
 
@@ -26,7 +26,7 @@
 
 别名支持 1–32 个英文字母、数字、短横线或下划线，并以字母或数字开头。
 
-## 0.10.3 账号管理
+## 0.10.4 账号管理
 
 - 当前账号会显示标签，避免重复切换；切换后核对目标登录，未匹配时给出提示。
 - 删除前需确认，只移除保存记录、对应的迁移副本及额度缓存，当前 Codex 登录不变。独立私人备份仍保留。
@@ -50,3 +50,5 @@
 账号记录以 Windows DPAPI 加密，保存在 `%LOCALAPPDATA%\CodexProfileDock`。检测到旧版 `LocalCodexSwitch` 目录时会沿用它。额度查询通过 Codex App Server 向 OpenAI 查询，侧栏只接收额度数据。请勿转发 `auth.json`、`.dpapi` 文件或账号备份。
 
 [macOS guide](README.macOS.md) · [Security update / 安全更新](SECURITY.md)
+
+打开侧栏会检查各账号访问令牌的到期时间。侧栏顶部会提醒 48 小时内、24 小时内到期或已过期的账号。

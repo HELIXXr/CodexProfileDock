@@ -70,20 +70,24 @@ if ($Action -eq 'UpgradeVault') {
     Upgrade-DockVault $Vault
     return
 }
-function Get-DockTokenState([byte[]]$Bytes) {
+function Get-DockTokenExpiry([byte[]]$Bytes) {
     try {
-        $data=[Text.Encoding]::UTF8.GetString($Bytes)|ConvertFrom-Json
-        $payload=([string]$data.tokens.access_token).Split('.')[1].Replace('-','+').Replace('_','/')
+        $data=[Text.Encoding]::UTF8.GetString($Bytes).TrimStart([char]0xFEFF)|ConvertFrom-Json
+        $parts=([string]$data.tokens.access_token).Split('.')
+        if($parts.Length -ne 3){return $null}
+        $payload=$parts[1].Replace('-','+').Replace('_','/')
         $payload+='='*((4-$payload.Length%4)%4)
         $claims=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload))|ConvertFrom-Json
-        if($claims.exp -and [double]$claims.exp -le [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()){return 'expired'}
+        $exp=$claims.exp
+        if(($exp -is [int] -or $exp -is [long]) -and $exp -gt 0 -and $exp -le 253402300799){return [long]$exp * 1000}
     } catch {}
-    return 'unchecked'
+    return $null
 }
 if ($Action -eq 'Info') {
     $activeIdentity=$null;$activeBytes=$null
     try {$activeBytes=Read-Blob $auth;$activeIdentity=Get-Identity $activeBytes} catch {}
-    $current=@();$states=@{}
+    $current=@();$states=@{};$expiries=@{}
+    $now=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     if(Test-Path -LiteralPath $Vault){
       foreach($entry in Get-ChildItem -LiteralPath $Vault -File -Filter '*.dpapi'){
         try {
@@ -92,11 +96,13 @@ if ($Action -eq 'Info') {
             $current+=$entry.BaseName
             $bytes=$activeBytes
           }
-          $states[$entry.BaseName]=Get-DockTokenState $bytes
+          $expiry=Get-DockTokenExpiry $bytes
+          if($null -ne $expiry){$expiries[$entry.BaseName]=$expiry}
+          $states[$entry.BaseName]=if($null -ne $expiry -and $expiry -le $now){'expired'}else{'unchecked'}
         } catch {$states[$entry.BaseName]='unreadable'}
       }
     }
-    @{current=@($current);activeState=$(if(!$activeIdentity){'unknown'}elseif($current.Count){'saved'}else{'unsaved'});loginStates=$states}|ConvertTo-Json -Compress -Depth 4
+    @{current=@($current);activeState=$(if(!$activeIdentity){'unknown'}elseif($current.Count){'saved'}else{'unsaved'});loginStates=$states;tokenExpiries=$expiries}|ConvertTo-Json -Compress -Depth 4
     return
 }
 

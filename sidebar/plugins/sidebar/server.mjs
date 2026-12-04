@@ -5,9 +5,9 @@ import {createStartupClient} from "./startup.mjs";
 const backend=createBackend(),uri="ui://profile-dock/sidebar.html";
 const startup=createStartupClient(backend.startupOptions);
 
-async function listProfiles(){
+async function listProfiles(fresh){
  const {profileRefs,...base}=backend.list(), auto=startup.snapshot();
- const info=await backend.accountInfo();
+ const info=await backend.accountInfo({fresh});
  const panel={...base,...info};
  if(panel.operation?.status==="requested"&&panel.operation.name&&["Save","Switch"].includes(panel.operation.kind)){
    if(info.current.includes(panel.operation.name))backend.confirmActiveAccount(panel.operation);
@@ -36,7 +36,7 @@ const schema={type:"object",properties:{},additionalProperties:false};
 const tools=[
  {name:"open_sidebar_preview",title:"Profile Dock",description:"Open the local account panel.",inputSchema:schema,icons:entryIcons,annotations:{readOnlyHint:true,openWorldHint:false},_meta:{ui:{resourceUri:uri},"openai/ui":{entrypoints:[{type:"global"}]}}},
  ...[
- ["list_profiles",schema,true],
+ ["list_profiles",{...schema,properties:{fresh:{type:"boolean"}}},true],
  ["move_profile",{type:"object",properties:{name:{type:"string"},direction:{enum:[-1,1]}},required:["name","direction"],additionalProperties:false},false],
  ["probe_worker",schema,false],
  ["rename_profile",{type:"object",properties:{name:{type:"string"},newName:{type:"string"}},required:["name","newName"],additionalProperties:false},false],
@@ -49,12 +49,12 @@ const tools=[
 const result=data=>({content:[{type:"text",text:"Profile Dock panel response."}],_meta:{panel:data}});
 async function dispatch(method,p){
  switch(method){
- case "initialize":return {protocolVersion:["2024-11-05","2025-03-26","2025-06-18","2025-11-25"].includes(p.protocolVersion)?p.protocolVersion:"2025-11-25",serverInfo:{name:"profile-dock-sidebar",title:"Profile Dock",version:"0.10.3"},capabilities:{tools:{},resources:{}}};
+ case "initialize":return {protocolVersion:["2024-11-05","2025-03-26","2025-06-18","2025-11-25"].includes(p.protocolVersion)?p.protocolVersion:"2025-11-25",serverInfo:{name:"profile-dock-sidebar",title:"Profile Dock",version:"0.10.4"},capabilities:{tools:{},resources:{}}};
  case "ping":return {};
  case "tools/list":return {tools};
  case "tools/call":try{
   if(p.name==="open_sidebar_preview")return result({});
-  if(p.name==="list_profiles")return result(await listProfiles());
+  if(p.name==="list_profiles")return result(await listProfiles(p.arguments?.fresh===true));
   if(p.name==="move_profile")return result(backend.moveProfile(p.arguments));
   if(startup.snapshot()?.status==="running" && ["refresh_usage","refresh_usage_batch","probe_worker","prepare_operation","start_operation","rename_profile"].includes(p.name)){
    throw new PanelError(p.name==="refresh_usage"?"usage_busy":"startup_busy");
