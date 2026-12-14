@@ -1,9 +1,10 @@
 # Windows PowerShell 5.1
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('Save','Switch','List','ReadUsageAuth','Rename','UpgradeVault','Info','Delete')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('Save','Switch','List','ReadUsageAuth','Rename','UpgradeVault','Info','Delete','Renew')][string]$Action,
     [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}\z')][string]$Name,
     [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}\z')][string]$NewName,
+    [string]$NodeExecutable,
     [string]$CodexHome = $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }),
     [string]$Vault = $(if (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'LocalCodexSwitch') -PathType Container) {
         Join-Path $env:LOCALAPPDATA 'LocalCodexSwitch' # Preserve existing saved profiles.
@@ -153,6 +154,21 @@ if ($Action -eq 'Rename') {
     } finally { $renameLock.Dispose() }
     return
 }
+function Get-DockCodexExecutable {
+    foreach ($package in @(Get-AppxPackage -Name OpenAI.Codex -ErrorAction SilentlyContinue)) {
+        if (!$package.InstallLocation) { continue }
+        $candidate = Join-Path $package.InstallLocation 'app\resources\codex.exe'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    }
+    return (Get-Command codex.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+}
+
+function Throw-DockRenewError([string]$Reason) {
+    $failure = [InvalidOperationException]::new($Reason)
+    $failure.Data['ProfileDockReason'] = $Reason
+    throw $failure
+}
+
 if ($Action -eq 'ReadUsageAuth') {
     $saved = Read-Profile (Join-Path $Vault ($Name + '.dpapi'))
     $identity = Get-Identity $saved
@@ -167,19 +183,7 @@ if ($Action -eq 'ReadUsageAuth') {
     $accountId = [string]$data.tokens.account_id
     if (!$accountId) { throw 'The login is missing its workspace ID.' }
 
-    $codexExecutable = $null
-    foreach ($package in @(Get-AppxPackage -Name OpenAI.Codex -ErrorAction SilentlyContinue)) {
-        if (!$package.InstallLocation) { continue }
-        $candidate = Join-Path $package.InstallLocation 'app\resources\codex.exe'
-        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-            $codexExecutable = $candidate
-            break
-        }
-    }
-    if (!$codexExecutable) {
-        $codexExecutable = (Get-Command codex.exe -CommandType Application -ErrorAction SilentlyContinue |
-            Select-Object -First 1).Source
-    }
+    $codexExecutable = Get-DockCodexExecutable
     @{accessToken=[string]$data.tokens.access_token; chatgptAccountId=$accountId;
       codexExecutable=$codexExecutable} | ConvertTo-Json -Compress
     return
@@ -195,6 +199,27 @@ $lock = [IO.File]::Open((Join-Path $Vault '.lock'), 'OpenOrCreate', 'ReadWrite',
 try {
     $current = Read-Blob $auth
     $identity = Get-Identity $current
+    if ($Action -eq 'Renew') {
+        if (!(Test-Path -LiteralPath $profile -PathType Leaf) -or (Get-Identity (Read-Profile $profile)) -cne $identity) {
+            Throw-DockRenewError 'renew_current_only'
+        }
+        $codexExecutable = Get-DockCodexExecutable
+        if (!$codexExecutable -or !$NodeExecutable -or ![IO.Path]::IsPathRooted($NodeExecutable) -or
+            !(Test-Path -LiteralPath $NodeExecutable -PathType Leaf)) {
+            Throw-DockRenewError 'renew_cli_unavailable'
+        }
+        Assert-Closed
+        & $NodeExecutable (Join-Path $PSScriptRoot '..\renew.mjs') $codexExecutable $CodexHome
+        if ($LASTEXITCODE -eq 11) { Throw-DockRenewError 'renew_relogin' }
+        if ($LASTEXITCODE -ne 0) { Throw-DockRenewError 'renew_unconfirmed' }
+        try {
+            Assert-Closed
+            $updated = Read-Blob $auth
+            if ((Get-Identity $updated) -cne $identity) { throw 'Account changed' }
+            Save-Profile $profile $updated
+        } catch { Throw-DockRenewError 'renew_snapshot_failed' }
+        return
+    }
     if ($Action -eq 'Save') {
         if ((Test-Path -LiteralPath $profile) -and (Get-Identity (Read-Profile $profile)) -cne $identity) {
             throw 'That label already belongs to a different account.'

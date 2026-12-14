@@ -42,14 +42,14 @@ const tools=[
  ["rename_profile",{type:"object",properties:{name:{type:"string"},newName:{type:"string"}},required:["name","newName"],additionalProperties:false},false],
  ["refresh_usage",{type:"object",properties:{name:{type:"string"}},required:["name"],additionalProperties:false},true,true],
  ["refresh_usage_batch",{type:"object",properties:{names:{type:"array",items:{type:"string"},minItems:1,maxItems:50}},required:["names"],additionalProperties:false},true,true],
- ["prepare_operation",{type:"object",properties:{action:{enum:["Save","Switch","Delete"]},name:{type:"string"}},required:["action","name"],additionalProperties:false},true],
+ ["prepare_operation",{type:"object",properties:{action:{enum:["Save","Switch","Delete","Renew"]},name:{type:"string"}},required:["action","name"],additionalProperties:false},true],
  ["start_operation",{type:"object",properties:{ticket:{type:"string"}},required:["ticket"],additionalProperties:false},false]
  ].map(([name,inputSchema,readOnlyHint,openWorldHint=false])=>({name,inputSchema,description:"Profile Dock panel action.",annotations:{readOnlyHint,destructiveHint:!readOnlyHint&&name!=="rename_profile",openWorldHint},_meta:{ui:{visibility:["app"]}}}))
 ];
 const result=data=>({content:[{type:"text",text:"Profile Dock panel response."}],_meta:{panel:data}});
 async function dispatch(method,p){
  switch(method){
- case "initialize":return {protocolVersion:["2024-11-05","2025-03-26","2025-06-18","2025-11-25"].includes(p.protocolVersion)?p.protocolVersion:"2025-11-25",serverInfo:{name:"profile-dock-sidebar",title:"Profile Dock",version:"0.10.4"},capabilities:{tools:{},resources:{}}};
+ case "initialize":return {protocolVersion:["2024-11-05","2025-03-26","2025-06-18","2025-11-25"].includes(p.protocolVersion)?p.protocolVersion:"2025-11-25",serverInfo:{name:"profile-dock-sidebar",title:"Profile Dock",version:"0.10.5"},capabilities:{tools:{},resources:{}}};
  case "ping":return {};
  case "tools/list":return {tools};
  case "tools/call":try{
@@ -63,7 +63,13 @@ async function dispatch(method,p){
   if(p.name==="refresh_usage_batch")return result(await backend.refreshUsageBatch(p.arguments));
   if(p.name==="rename_profile")return result(await backend.renameProfile(p.arguments));
   if(p.name==="probe_worker")return result(await backend.probe());
-  if(p.name==="prepare_operation")return result(backend.prepare(p.arguments));
+  if(p.name==="prepare_operation"){
+   if(p.arguments?.action==="Renew"){
+    const info=await backend.accountInfo({fresh:true});
+    if(!info.current.includes(p.arguments.name))throw new PanelError("renew_current_only");
+   }
+   return result(backend.prepare(p.arguments));
+  }
   if(p.name==="start_operation")return result(await backend.start(p.arguments));
  }catch(error){
   const code=error instanceof PanelError || /^usage_[a-z_]+$/.test(error.message)

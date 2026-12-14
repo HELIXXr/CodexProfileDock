@@ -133,6 +133,17 @@ label{display:block;margin-top:10px;font-size:.875rem;font-weight:600}
 </main><script>
 const $=s=>document.getElementById(s),pending=new Map();let seq=0,connected=false,busy=false,proposal=null,poll=null,refreshing=null,usageLoading=false,renaming=null,renameBusy=false;
 const messages={
+ renew_login:["Renew sign-in","续期登录"],
+ confirm_renew:["Renew sign-in for “{name}”?","续期「{name}」的登录？"],
+ renew_note:["Save your work. Codex will restart to renew and save this sign-in.","请先保存工作。Codex 会退出，续期并保存后重开。"],
+ renew_running:["Renewing sign-in…","正在续期登录…"],
+ renew_done:["Sign-in renewed and saved for “{name}”.","已续期并保存「{name}」的登录。"],
+ renew_manual:["Sign-in renewed and saved. Open Codex manually.","登录已续期并保存，请手动打开 Codex。"],
+ renew_current_only:["Switch to this account before renewing its sign-in.","请先切到此账号，再续期登录。"],
+ renew_relogin:["This sign-in can no longer renew. Sign in again and save the account.","此登录已无法续期，请重新登录并保存账号。"],
+ renew_unconfirmed:["Renewal could not be confirmed. Check the account’s expiry or sign in again.","未能确认续期，请核对到期时间或重新登录。"],
+ renew_snapshot_failed:["Could not save the renewed sign-in. Check the active account and save it again.","未能保存续期后的凭据，请核对当前账号后重新保存。"],
+ renew_cli_unavailable:["Could not find Codex CLI for renewal.","找不到用于续期的 Codex CLI。"],
  current:["Current","当前"],
  active_saved:["Current sign-in matches a saved account.","当前登录已保存。"],
  active_unsaved:["Your current sign-in is not saved yet.","当前登录尚未保存。"],
@@ -298,8 +309,8 @@ function renderEditors(){
  $("renameTitle").textContent=renaming?t("rename_target",{name:renaming}):t("rename_title");
  $("rename-error").textContent=renameMessage?t(...renameMessage):"";
  if(proposal){
-  $("question").textContent=t(proposal.action==="Delete"?"confirm_delete":proposal.action==="Switch"?"confirm_switch":"confirm_save",{name:proposal.name});
-  $("confirm-note").textContent=t(proposal.action==="Delete"?"delete_note":"confirm_note");
+  $("question").textContent=t(proposal.action==="Delete"?"confirm_delete":proposal.action==="Switch"?"confirm_switch":proposal.action==="Renew"?"confirm_renew":"confirm_save",{name:proposal.name});
+  $("confirm-note").textContent=t(proposal.action==="Delete"?"delete_note":proposal.action==="Renew"?"renew_note":"confirm_note");
  }
 }
 function request(method,params={},timeoutMs=15000){
@@ -502,6 +513,7 @@ function renderProfiles(data){
     item.onclick=()=>{more.open=false;handler();};menu.append(item);return item;
    }
    action("refresh_account",()=>refreshAllUsage([name]));
+   if(current)action("renew_login",()=>prepare("Renew",name));
    const rename=action("rename",()=>openRename(name));rename.dataset.rename=name;rename.setAttribute("aria-label",t("rename_account",{name}));
    action("move_up",()=>moveProfile(name,-1),index===0);
    action("move_down",()=>moveProfile(name,1),index===names.length-1);
@@ -544,6 +556,9 @@ async function loadProfiles(fresh){
   const statuses={queued:"operation_queued",running:"operation_running",requested:"operation_requested",verified:"operation_verified",verify_pending:"verify_pending",verify_mismatch:"verify_mismatch",deleted:"delete_complete",manual:"operation_manual",failed:"operation_incomplete",interrupted:"operation_interrupted"};
   const op=data.operation;
   if(op?.kind==="Rename")status({queued:"rename_queued",running:"rename_running",renamed:"rename_complete",failed:"rename_incomplete",interrupted:"rename_interrupted"}[op.status]??"verify_alias");
+  else if(op?.kind==="Renew"&&op.status==="requested")status("renew_done",{name:op.name});
+  else if(op?.kind==="Renew"&&op.status==="manual")status("renew_manual");
+  else if(op?.kind==="Renew"&&op.status==="running"&&op.stage==="account_write")status("renew_running");
   else if(op?.kind==="Delete")status(op.status==="deleted"?"delete_complete":"delete_failed");
   else if(op?.status==="running"&&["wait_for_exit","account_write","account_written","reopen"].includes(op.stage))status({wait_for_exit:"stage_exit",account_write:"stage_write",account_written:"stage_written",reopen:"stage_reopen"}[op.stage]);
   else if(op?.status==="probe_ok")status("probe_ok");
@@ -623,7 +638,7 @@ $("yes").onclick=async()=>{
 applyLocale(document.documentElement.lang);
 (async()=>{
  try{
-  const initialized=await request("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"Profile Dock",version:"0.10.4"},appCapabilities:{}});
+  const initialized=await request("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"Profile Dock",version:"0.10.5"},appCapabilities:{}});
   applyLocale(initialized?.hostContext?.locale||document.documentElement.lang);
   parent.postMessage({jsonrpc:"2.0",method:"ui/notifications/initialized",params:{}},"*");
   connected=true;await refresh(true);poll=setInterval(()=>{if(!usageLoading)void refresh();},3500);

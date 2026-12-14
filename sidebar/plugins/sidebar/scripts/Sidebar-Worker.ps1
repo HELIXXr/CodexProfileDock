@@ -1,11 +1,12 @@
 param(
- [Parameter(Mandatory)][ValidateSet('Save','Switch','Probe','Rename')][string]$Action,
+ [Parameter(Mandatory)][ValidateSet('Save','Switch','Probe','Rename','Renew')][string]$Action,
  [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}\z')][string]$Name,
  [Parameter(Mandatory)][ValidatePattern('^[a-f0-9-]{36}\z')][string]$OperationId,
  [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}\z')][string]$NewName,
  [Parameter(Mandatory)][string]$StateDir,
  [Parameter(Mandatory)][string]$Vault,
- [Parameter(Mandatory)][string]$CodexHome
+ [Parameter(Mandatory)][string]$CodexHome,
+ [string]$NodeExecutable
 )
 $ErrorActionPreference='Stop'
 $lock=Join-Path $StateDir 'operation.lock'
@@ -58,13 +59,13 @@ try {
    if($result -eq 'rename_ok'){Write-State 'renamed'}else{Write-State 'failed' $result}
    return
  }
- $phase='operation'
+ $phase=if($Action -eq 'Renew'){'renew_unconfirmed'}else{'operation'}
  $script:checkpoint='wait_for_exit'
  Write-State 'running'
  $result=Invoke-DockRestartSwitch -SwitchAccount {
    $script:checkpoint='account_write'
    Write-State 'running'
-   $null=& (Join-Path $PSScriptRoot 'Switch-Codex.ps1') -Action $Action -Name $Name -Vault $Vault -CodexHome $CodexHome
+   $null=& (Join-Path $PSScriptRoot 'Switch-Codex.ps1') -Action $Action -Name $Name -Vault $Vault -CodexHome $CodexHome -NodeExecutable $NodeExecutable
    $script:checkpoint='account_written'
    Write-State 'running'
  } -Progress {param($message)
@@ -76,7 +77,7 @@ try {
 }catch{
  if (Get-Command Write-DockTrace -ErrorAction SilentlyContinue) { Write-DockTrace ('worker_error '+$phase+' '+$_.Exception.GetType().Name) }
  $reason=$_.Exception.Data['ProfileDockReason']
- if($reason -notin 'dock_desktop_unavailable','dock_external_process','dock_quit_not_requested','dock_desktop_still_running','dock_recovery_failed'){$reason=$phase}
+ if($reason -notin 'dock_desktop_unavailable','dock_external_process','dock_quit_not_requested','dock_desktop_still_running','dock_recovery_failed','renew_relogin','renew_current_only','renew_snapshot_failed','renew_unconfirmed','renew_cli_unavailable'){$reason=$phase}
  Write-State 'failed' $reason
 }finally{
  foreach($marker in $ready,$go){if(Test-Path -LiteralPath $marker){Remove-Item -LiteralPath $marker}}

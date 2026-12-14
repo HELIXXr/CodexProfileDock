@@ -8,6 +8,7 @@ import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { queryRateLimits, appServerArgs } from "./usage.mjs";
+import {renewManagedLogin} from "./renew.mjs";
 
 const exec = promisify(execFile);
 const maxAuthSize = 1024 * 1024;
@@ -202,6 +203,10 @@ async function planAccountAction({ action, name, auth, vault }) {
 
   if (!names.includes(name)) throw Error("profile_missing");
   const next = await vault.read(name);
+  if (action === "Renew") {
+    if (parseMacAuth(next).identity !== identity) throw Error("renew_current_only");
+    return {current, update: [name]};
+  }
   if (parseMacAuth(next).identity === identity) return { current, update: [name] };
   const update = [];
   for (const saved of names) {
@@ -235,7 +240,7 @@ export async function readMacAuthMode(command, codexHome) {
   const send = (method, id, params = {}) => child.stdin.write(JSON.stringify({ method, id, params }) + "\n");
   let mode, requirement, readConfig = false, readRequirements = false;
   try {
-    send("initialize", 1, { clientInfo: { name: "profile_dock", version: "0.10.4" } });
+    send("initialize", 1, { clientInfo: { name: "profile_dock", version: "0.10.5" } });
     for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
       const message = JSON.parse(line);
       if (![1, 2, 3].includes(message.id)) continue;
@@ -431,7 +436,18 @@ export function createMacPlatform({ support, vault, codexHome }) {
           }
         }
         progress("account_write");
-        await applyMacAccountAction({ action, name, auth, vault: platformVault, assertClosed: () => assertClosed(app) });
+        if (action === "Renew") {
+          const {current} = await planAccountAction({action, name, auth, vault: platformVault});
+          await assertClosed(app);
+          const updated = await renewManagedLogin(command, codexHome);
+          try {
+            await assertClosed(app);
+            if (parseMacAuth(updated).identity !== parseMacAuth(current).identity) throw Error();
+            await platformVault.write(name, updated);
+          } catch { throw Error("renew_snapshot_failed"); }
+        } else {
+          await applyMacAccountAction({ action, name, auth, vault: platformVault, assertClosed: () => assertClosed(app) });
+        }
         progress("account_written");
       } finally {
         try {

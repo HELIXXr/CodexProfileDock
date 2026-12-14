@@ -61,7 +61,7 @@ export function createBackend({local=process.env.LOCALAPPDATA, userProfile=proce
     const exe=path.join(process.env.SystemRoot??"C:\\\\Windows","System32","WindowsPowerShell","v1.0","powershell.exe");
     const broker=fileURLToPath(new URL("./scripts/Launch-SidebarWorker.ps1",import.meta.url));
     const child=spawn(exe,["-NoProfile","-ExecutionPolicy","RemoteSigned","-STA","-NonInteractive","-WindowStyle","Hidden","-File",broker,...args,
-      "-StateDir",state,"-Vault",vault,"-CodexHome",home],{stdio:["ignore","pipe","ignore"],windowsHide:true});
+      "-StateDir",state,"-Vault",vault,"-CodexHome",home,"-NodeExecutable",process.execPath],{stdio:["ignore","pipe","ignore"],windowsHide:true});
     let response="";
     child.stdout.setEncoding("utf8").on("data",chunk=>{response=(response+chunk).slice(-160);});
     const timer=setTimeout(()=>{child.kill();reject(Error("explorer_timeout"));},6000);
@@ -204,7 +204,7 @@ export function createBackend({local=process.env.LOCALAPPDATA, userProfile=proce
       }finally{fs.rmSync(receipt,{force:true});}
     },
     prepare({action,name}={}){
-      if(!["Save","Switch","Delete"].includes(action)||!validName(name))throw new PanelError("alias_invalid");
+      if(!["Save","Switch","Delete","Renew"].includes(action)||!validName(name))throw new PanelError("alias_invalid");
       if(action!=="Save"&&!profiles().includes(name))throw new PanelError("profile_missing");
       pending.clear();
       const ticket=randomUUID();pending.set(ticket,{action,name,profileDigest:action!=="Save"?profileDigest(name):null,expires:Date.now()+120000});
@@ -217,7 +217,7 @@ export function createBackend({local=process.env.LOCALAPPDATA, userProfile=proce
     async start({ticket}={}){
       const intent=pending.get(ticket);pending.delete(ticket);
       if(!intent||intent.expires<Date.now())throw new PanelError("ticket_expired");
-      if(intent.action==="Switch"&&!profiles().includes(intent.name))throw new PanelError("profile_missing");
+      if(["Switch","Renew"].includes(intent.action)&&!profiles().includes(intent.name))throw new PanelError("profile_missing");
       if(intent.action!=="Save"&&intent.action!=="Probe"&&intent.action!=="Rename"&&profileDigest(intent.name)!==intent.profileDigest)throw new PanelError("profile_changed");
       fs.mkdirSync(state,{recursive:true,mode:0o700});
       inspectOperation();

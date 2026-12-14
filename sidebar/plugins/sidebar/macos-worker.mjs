@@ -7,7 +7,7 @@ const [state, userProfile, local, home, action, name, id, newName] = process.arg
 const validName = value => /^[a-z0-9][a-z0-9_-]{0,31}$/i.test(value ?? "");
 const validId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(id ?? "");
 if (![state, userProfile, local, home].every(value => value && path.isAbsolute(value)) ||
-    !validId || !["Probe", "Save", "Switch", "Rename"].includes(action) ||
+    !validId || !["Probe", "Save", "Switch", "Rename", "Renew"].includes(action) ||
     !validName(name) || (action === "Rename" && !validName(newName))) process.exit(1);
 
 const files = suffix => path.join(state, id + suffix);
@@ -15,6 +15,7 @@ const lock = path.join(state, "operation.lock");
 const latest = path.join(state, "latest.json");
 const platform = createMacPlatform({ ...macPaths(userProfile, local), codexHome: home });
 const knownErrors = new Set([
+  "renew_relogin", "renew_current_only", "renew_snapshot_failed", "renew_unconfirmed",
   "rename_exists", "rename_missing", "rename_invalid", "mac_keychain_unavailable",
   "mac_file_auth_required", "mac_config_unavailable", "mac_alias_taken", "mac_save_current_first",
   "mac_desktop_unavailable", "mac_quit_timeout", "mac_codex_running", "profile_missing", "usage_cli_unavailable",
