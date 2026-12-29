@@ -34,7 +34,7 @@ export async function renewManagedLogin(command, codexHome, args = appServerArgs
   const send = (method, params, id) => child.stdin.write(JSON.stringify({jsonrpc: "2.0", method, params, id}) + "\n");
   let failure = "renew_unconfirmed";
   try {
-    send("initialize", {clientInfo: {name: "profile_dock", title: "Profile Dock", version: "0.10.5"}}, 1);
+    send("initialize", {clientInfo: {name: "profile_dock", title: "Profile Dock", version: "0.10.6"}}, 1);
     for await (const line of createInterface({input: child.stdout, crlfDelay: Infinity})) {
       let reply;
       try { reply = JSON.parse(line); } catch { continue; }

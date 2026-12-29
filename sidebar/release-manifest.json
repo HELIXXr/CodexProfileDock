@@ -1,5 +1,5 @@
 {
-  "version": "0.10.5",
+  "version": "0.10.6",
   "files": [
     {
       "path": ".agents/plugins/marketplace.json",
@@ -11,23 +11,23 @@
     },
     {
       "path": "README.en.md",
-      "sha256": "98a3ddaed039dd82f574cf5330508737ee9ff835ba3e3d0f367f5b539779b359"
+      "sha256": "f10e7bf9027c11c69dfb69eb7b0d001fe0204564268b9d62c7109906748804d2"
     },
     {
       "path": "README.macOS.md",
-      "sha256": "f8f059a61e2aa6225f6ac86caf79ff6721af787b390ffde4d55d017ce3fbb6d7"
+      "sha256": "588c1450b6dd36207d35038da7345af1a84bdff950236ce09160131b55c04733"
     },
     {
       "path": "README.md",
-      "sha256": "870065d12083c24a34bd7c6aa613613d505e4b77e2a51fdeb8cd774cd34193ce"
+      "sha256": "9c39277335654107afda988d867cccd33b840e19b0cff3124c3543f61387bd5a"
     },
     {
       "path": "SECURITY.md",
-      "sha256": "a4ddd936bd223e52aaff656aed321bbd7b91cdb3ad67eb65246933986f4ca894"
+      "sha256": "1cb808e4caaf54398e49bbb917033e29d7822e68ab48b02db8f128885a6f5701"
     },
     {
       "path": "Setup-Profile-Dock.ps1",
-      "sha256": "d49cabe20d5ea5f9a678d07b416fd2bef175b85a2ed2acb922c5971e9337e9f4"
+      "sha256": "43c2307876679f66ca52c2e59dc1fa8128c5db73d56a985d161fc95a4a342e4e"
     },
     {
       "path": "Uninstall-Profile-Dock.cmd",
@@ -71,7 +71,7 @@
     },
     {
       "path": "plugins/sidebar/macos.mjs",
-      "sha256": "0d290147be768c17847ac687b78a1a24cda2a33ede6750784bcfc15b61f2ecd4"
+      "sha256": "70a64f998282f7bb376e67ca09be02a0e8fca2f934ee346807f95a843bde45b2"
     },
     {
       "path": "plugins/sidebar/mcp.json",
@@ -83,11 +83,11 @@
     },
     {
       "path": "plugins/sidebar/plugin.json",
-      "sha256": "6014ecb4122a28845016e40b0b75a08b1c93ca1998ca8b7420be57bf7f93ffc6"
+      "sha256": "0171a2b6ec83734e87737405d64c09d70a570c3ea400ba85b23781ba0a345e32"
     },
     {
       "path": "plugins/sidebar/renew.mjs",
-      "sha256": "67c99814815633c17e5e81b5c0245c3b4266076a5e4f794cbbe448efebe61972"
+      "sha256": "205b9e849459ac728d7f002542e89f9f33fad77fe9f0397ec90b3f47bb03ed9e"
     },
     {
       "path": "plugins/sidebar/scripts/Desktop-Restart.ps1",
@@ -119,11 +119,11 @@
     },
     {
       "path": "plugins/sidebar/server.mjs",
-      "sha256": "c8c6823367ec87df936030fd9bd2e75951619ce0567c0468154014c07a24d12c"
+      "sha256": "612f977d3149b505390762080378b88b34d03ba9af27791d2dbe68dd15971e8b"
     },
     {
       "path": "plugins/sidebar/sidebar.html",
-      "sha256": "eb9dbf348b095499d3cd662b01d5802932d193fcf5a48be7859f4a4b847e56c6"
+      "sha256": "e0feab2b47a3bd25a5df79ab04138ebdfe841acbf3ef355459abbc7b9b5f979a"
     },
     {
       "path": "plugins/sidebar/startup-worker.mjs",
@@ -135,11 +135,11 @@
     },
     {
       "path": "plugins/sidebar/usage.mjs",
-      "sha256": "6ecf62fb0834f0195a9d2a25791220e402d37e76590117d95bcf03006aaef217"
+      "sha256": "e024da6fd56f0e39ad423a718135353810205ee10d9aa0a7b9a28a620a8d161a"
     },
     {
       "path": "verify-package.mjs",
-      "sha256": "9ae38263b4ed5bf64692bacf796f4776dbe8a91e3a47a75d7b0bbd94aa835821"
+      "sha256": "e5513e10bb9acd3724a64df32629b741c206c546dca957a9e5555e26ff1e9142"
     }
   ]
 }

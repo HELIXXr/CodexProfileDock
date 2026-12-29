@@ -1,4 +1,4 @@
-# Codex Profile Dock 0.10.5 for Windows
+# Codex Profile Dock 0.10.6 for Windows
 
 [中文安装和使用说明](README.md)
 
@@ -26,7 +26,7 @@ Tested with the **x64 Microsoft Store installation**. Installs from the official
 
 Aliases can contain 1–32 ASCII letters, digits, hyphens, or underscores. Start with a letter or digit.
 
-## Account management in 0.10.5
+## Account management in 0.10.6
 
 - The active account is labeled and its Switch button is disabled. After reopening, the panel checks the target sign-in and reports a mismatch.
 - Deletion requires confirmation and removes the saved record, its migration copy, and quota cache. The active Codex sign-in and independent private backups stay intact.
@@ -51,6 +51,6 @@ Saved sign-ins are encrypted by Windows DPAPI under `%LOCALAPPDATA%\CodexProfile
 
 [macOS guide](README.macOS.md) · [Security update / 安全更新](SECURITY.md)
 
-Choose **Renew sign-in** in the active account’s menu. After you confirm, Codex closes, renews and saves the sign-in, then reopens. If the refresh token has been revoked, sign in again and save the account under the same alias.
+Every account menu shows **Renew sign-in**. For an inactive account, switch to it first to enable renewal. After you confirm, Codex closes, renews and saves the sign-in, then reopens. If the refresh token has been revoked, sign in again and save the account under the same alias.
 
 Opening the sidebar checks each account’s access-token expiry. The banner lists tokens expiring within 48 or 24 hours and tokens that have already expired.
